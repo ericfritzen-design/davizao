@@ -181,7 +181,7 @@ function drawMelee(now){
 }
 function drawPlayer(){
  const angle=Math.atan2(player.facing.y,player.facing.x);
- const direction=Math.round((angle+Math.PI/2)/(Math.PI/4)+8)%8;
+ const direction=Math.round(angle/(Math.PI/4)+6)%8;
  const frame=Math.floor(player.animTime/0.14)%4;
  if(playerAtlas.complete&&playerAtlas.naturalWidth){
   ctx.imageSmoothingEnabled=false;
