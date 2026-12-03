@@ -95,6 +95,29 @@ ctx.fillStyle="#d9c7b5";ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Mat
 ctx.fillStyle="#342c39";ctx.beginPath();ctx.arc(player.x-5,player.y-2,2.2,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(player.x+5,player.y-2,2.2,0,Math.PI*2);ctx.fill();
 ctx.strokeStyle="#9c766d";ctx.lineWidth=2;ctx.beginPath();ctx.arc(player.x,player.y+4,4,.15,Math.PI-.15);ctx.stroke();
 }
+
+function drawEnemies(now){
+ for(const en of enemies){
+  const flashing=now-en.hit<140;
+  // Sombra do monstro
+  ctx.fillStyle="#211b2a88";
+  ctx.beginPath();ctx.ellipse(en.x,en.y+13,17,7,0,0,Math.PI*2);ctx.fill();
+  // Corpo arredondado
+  ctx.fillStyle=flashing?"#fff0a6":"#91a85d";
+  ctx.beginPath();ctx.arc(en.x,en.y,en.r,0,Math.PI*2);ctx.fill();
+  // Contorno e olhos
+  ctx.strokeStyle="#52613e";ctx.lineWidth=3;ctx.stroke();
+  ctx.fillStyle="#25232b";
+  ctx.beginPath();ctx.arc(en.x-6,en.y-3,2.8,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(en.x+6,en.y-3,2.8,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle="#455237";ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(en.x,en.y+5,5,.15,Math.PI-.15);ctx.stroke();
+  // Barra de vida
+  ctx.fillStyle="#211e27";ctx.fillRect(en.x-15,en.y-en.r-10,30,5);
+  ctx.fillStyle="#d86b70";ctx.fillRect(en.x-15,en.y-en.r-10,30*(en.hp/3),5);
+ }
+}
+
 function draw(){
 drawRoom();
 for(const b of bullets){ctx.fillStyle="#79d9ee";ctx.beginPath();ctx.arc(b.x,b.y,6,0,Math.PI*2);ctx.fill();ctx.fillStyle="#d7f8ff";ctx.beginPath();ctx.arc(b.x-1,b.y-1,2.5,0,Math.PI*2);ctx.fill()}
