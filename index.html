@@ -58,17 +58,15 @@ playerAtlas.onload=()=>{
   // Remove apenas o fundo conectado às bordas de cada quadro, preservando as cores internas do sprite.
   for(let cy=0;cy<h;cy+=16)for(let cx=0;cx<w;cx+=16){
    const seen=new Uint8Array(256),queue=[];
-   for(const [sx,sy] of [[0,0],[15,0],[0,15],[15,15]]){
-    const ix=cx+sx,iy=cy+sy,k=iy*w+ix;
-    if(data[k*4+3]>0&&!seen[sy*16+sx]){seen[sy*16+sx]=1;queue.push([ix,iy,data[k*4],data[k*4+1],data[k*4+2]]);}
-   }
+   const addEdge=(sx,sy)=>{const ix=cx+sx,iy=cy+sy,k=iy*w+ix,local=sy*16+sx;if(data[k*4+3]>0&&!seen[local]){seen[local]=1;queue.push([ix,iy,data[k*4],data[k*4+1],data[k*4+2]]);}};
+   for(let p=0;p<16;p++){addEdge(p,0);addEdge(p,15);addEdge(0,p);addEdge(15,p);}
    while(queue.length){
     const [x,y,r,g,b]=queue.pop(),neighbors=[[x+1,y],[x-1,y],[x,y+1],[x,y-1]];
     for(const [nx,ny] of neighbors){
      if(nx<cx||nx>=cx+16||ny<cy||ny>=cy+16)continue;
      const local=(ny-cy)*16+(nx-cx),idx=(ny*w+nx)*4;if(seen[local]||data[idx+3]===0)continue;
      const dr=data[idx]-r,dg=data[idx+1]-g,db=data[idx+2]-b;
-     if(dr*dr+dg*dg+db*db<=18*18){seen[local]=1;data[idx+3]=0;queue.push([nx,ny,r,g,b]);}
+     if(dr*dr+dg*dg+db*db<=45*45){seen[local]=1;data[idx+3]=0;queue.push([nx,ny,r,g,b]);}
     }
    }
   }
@@ -119,7 +117,7 @@ function update(dt,now){
 let mx=0,my=0;
 if(keys.has("a")||keys.has("arrowleft"))mx--;if(keys.has("d")||keys.has("arrowright"))mx++;
 if(keys.has("w")||keys.has("arrowup"))my--;if(keys.has("s")||keys.has("arrowdown"))my++;
-const ml=Math.hypot(mx,my);if(ml){mx/=ml;my/=ml;player.animTime+=dt;
+const ml=Math.hypot(mx,my);player.moving=ml>0;if(ml){mx/=ml;my/=ml;player.animTime+=dt;
  const nx=player.x+mx*player.speed*dt,ny=player.y+my*player.speed*dt;
  if(!rooms[roomIndex].obstacles.some(o=>circleRectHit(nx,player.y,player.r,o)))player.x=nx;
  if(!rooms[roomIndex].obstacles.some(o=>circleRectHit(player.x,ny,player.r,o)))player.y=ny;
@@ -128,7 +126,7 @@ if(player.y>H/2-38&&player.y<H/2+38&&player.x>=walls.right-player.r+1&&roomIndex
 if(player.y>H/2-38&&player.y<H/2+38&&player.x<=walls.left+player.r-1&&roomIndex>0)changeRoom(-1);
 player.x=Math.max(walls.left+player.r,Math.min(walls.right-player.r,player.x));
 player.y=Math.max(walls.top+player.r,Math.min(walls.bottom-player.r,player.y));
-const aimX=mouse.x-player.x,aimY=mouse.y-player.y; if(Math.hypot(aimX,aimY)>4)player.facing={x:aimX,y:aimY};
+
 const sx=(keys.has("j")?-1:0)+(keys.has("l")?1:0);
 const sy=(keys.has("i")?-1:0)+(keys.has("k")?1:0);
 if(sx||sy){if(ammo>0)shoot(sx,sy,now);else melee(sx,sy,now);}
@@ -215,7 +213,7 @@ function drawMelee(now){
 function drawPlayer(){
  const angle=Math.atan2(player.facing.y,player.facing.x);
  const direction=Math.round(angle/(Math.PI/4)+6)%8;
- const frame=Math.floor(player.animTime/0.14)%4;
+ const frame=player.moving?Math.floor(player.animTime/0.14)%4:0;
  if(playerAtlas.complete&&playerAtlas.naturalWidth){
   ctx.imageSmoothingEnabled=false;
   ctx.drawImage(playerAtlas,frame*16,direction*16,16,16,player.x-18,player.y-18,36,36);
