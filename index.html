@@ -36,7 +36,7 @@ const enemies=[
 let playerHp=5,playerHit=0;
 const player={x:W/2,y:H/2,r:15,speed:235,facing:{x:0,y:-1}};
 const walls={left:28,right:W-28,top:28,bottom:H-28};
-const shotSpeed=440;let lastShot=0;const shotDelay=180;
+const shotSpeed=440;let lastShot=0;const shotDelay=180;const magazineSize=6;let ammo=magazineSize;let reloadUntil=0;
 let mouse={x:W/2,y:H/2,down:false};
 function keyName(e){return e.key.toLowerCase()}
 window.addEventListener("keydown",e=>{const k=keyName(e);if(["arrowup","arrowdown","arrowleft","arrowright"," ","w","a","s","d","i","j","k","l"].includes(k))e.preventDefault();keys.add(k)});
@@ -46,7 +46,7 @@ canvas.addEventListener("pointermove",e=>{mouse={...mouse,...pointerPos(e)}});
 canvas.addEventListener("pointerdown",e=>{mouse={...mouse,...pointerPos(e),down:true};canvas.setPointerCapture(e.pointerId)});
 canvas.addEventListener("pointerup",()=>mouse.down=false);
 canvas.addEventListener("pointercancel",()=>mouse.down=false);
-function shoot(dx,dy,now){if(now-lastShot<shotDelay)return;const len=Math.hypot(dx,dy);if(!len)return;dx/=len;dy/=len;player.facing={x:dx,y:dy};bullets.push({x:player.x+dx*21,y:player.y+dy*21,vx:dx*shotSpeed,vy:dy*shotSpeed,life:1.25});lastShot=now}
+function shoot(dx,dy,now){if(now<reloadUntil||ammo<=0||now-lastShot<shotDelay)return;const len=Math.hypot(dx,dy);if(!len)return;dx/=len;dy/=len;player.facing={x:dx,y:dy};bullets.push({x:player.x+dx*21,y:player.y+dy*21,vx:dx*shotSpeed,vy:dy*shotSpeed,life:1.25});ammo--;lastShot=now;if(ammo===0)reloadUntil=now+950}
 function update(dt,now){
 let mx=0,my=0;
 if(keys.has("a")||keys.has("arrowleft"))mx--;if(keys.has("d")||keys.has("arrowright"))mx++;
@@ -118,10 +118,43 @@ function drawEnemies(now){
  }
 }
 
+function drawAmmoHUD(now){
+ const x=W-112,y=38,s=2;
+ // Arma em pixel art, inspirada no sprite enviado
+ ctx.save();ctx.translate(x,y);ctx.imageSmoothingEnabled=false;
+ ctx.fillStyle="#171323";ctx.fillRect(8*s,0,31*s,5*s);ctx.fillRect(3*s,3*s,40*s,5*s);
+ ctx.fillStyle="#45405d";ctx.fillRect(5*s,2*s,34*s,4*s);ctx.fillRect(0,6*s,35*s,7*s);
+ ctx.fillStyle="#28243c";ctx.fillRect(2*s,10*s,12*s,8*s);ctx.fillRect(8*s,14*s,8*s,8*s);
+ ctx.fillStyle="#77718a";ctx.fillRect(12*s,5*s,25*s,2*s);ctx.fillRect(6*s,8*s,28*s,2*s);
+ ctx.fillStyle="#171323";ctx.fillRect(13*s,17*s,22*s,42*s);
+ ctx.fillStyle="#514b68";ctx.fillRect(15*s,18*s,18*s,39*s);
+ for(let i=0;i<magazineSize;i++){
+  const by=19+i*6.2*s/1.0;
+  const loaded=i<ammo;
+  ctx.fillStyle="#171323";ctx.fillRect(12*s,by,25*s,5*s);
+  ctx.fillStyle=loaded?"#e58a35":"#353047";ctx.fillRect(14*s,by+1*s,21*s,3*s);
+  if(loaded){ctx.fillStyle="#ffd16a";ctx.fillRect(17*s,by,12*s,2*s);ctx.fillStyle="#fff0b0";ctx.fillRect(18*s,by,7*s,1*s);}
+  ctx.fillStyle="#171323";ctx.fillRect(14*s,by+4*s,21*s,1*s);
+ }
+ ctx.fillStyle="#eee5f4";ctx.font="bold 18px system-ui";ctx.textAlign="right";
+ ctx.fillText(ammo+"/"+magazineSize,x*-1+W-18,y+5);
+ if(now<reloadUntil){ctx.font="12px system-ui";ctx.fillStyle="#ffd16a";ctx.fillText("RECARREGANDO",x*-1+W-18,y+25)}
+ ctx.restore();
+}
+function drawBullet(b){
+ const angle=Math.atan2(b.vy,b.vx);
+ ctx.save();ctx.translate(b.x,b.y);ctx.rotate(angle);
+ ctx.fillStyle="#30283a";ctx.fillRect(-8,-3,17,6);
+ ctx.fillStyle="#b8b8c7";ctx.fillRect(-6,-2,11,4);
+ ctx.fillStyle="#f5bd58";ctx.fillRect(4,-2,5,4);
+ ctx.fillStyle="#fff0ae";ctx.fillRect(7,-1,3,2);
+ ctx.restore();
+}
 function draw(){
 drawRoom();
-for(const b of bullets){ctx.fillStyle="#79d9ee";ctx.beginPath();ctx.arc(b.x,b.y,6,0,Math.PI*2);ctx.fill();ctx.fillStyle="#d7f8ff";ctx.beginPath();ctx.arc(b.x-1,b.y-1,2.5,0,Math.PI*2);ctx.fill()}
+for(const b of bullets)drawBullet(b);
 drawEnemies(performance.now());drawPlayer();
+drawAmmoHUD(performance.now());
 ctx.fillStyle="#eee5f4";ctx.font="14px system-ui";ctx.fillText("Sala 1",42,52);
 ctx.fillStyle="#f0b8bd";ctx.font="13px system-ui";ctx.fillText("Vida: "+"♥ ".repeat(playerHp),42,72);
 ctx.fillStyle="#c9c0d0";ctx.font="12px system-ui";ctx.fillText("Monstros restantes: "+enemies.length,42,91);
