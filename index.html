@@ -18,7 +18,7 @@ kbd{background:#383241;border:1px solid #776d83;border-radius:4px;padding:2px 6p
 <body>
 <main class="wrap">
 <h1>Protótipo — Sala de teste</h1>
-<p>Movimentação e tiros, sem inimigos.</p>
+<p>Desvie dos monstros e acerte-os com seus disparos!</p>
 <canvas id="game" width="800" height="600" aria-label="Jogo"></canvas>
 <p class="help">Mover: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou setas | Atirar: <kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd><br>Também é possível mirar e atirar com o mouse.</p>
 </main>
@@ -26,6 +26,14 @@ kbd{background:#383241;border:1px solid #776d83;border-radius:4px;padding:2px 6p
 (()=>{
 const canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),W=canvas.width,H=canvas.height;
 const keys=new Set(),bullets=[];
+const enemies=[
+{x:150,y:150,r:17,hp:3,speed:72,hit:0},
+{x:650,y:145,r:17,hp:3,speed:66,hit:0},
+{x:160,y:450,r:17,hp:3,speed:78,hit:0},
+{x:640,y:445,r:17,hp:3,speed:70,hit:0},
+{x:400,y:110,r:17,hp:3,speed:62,hit:0}
+];
+let playerHp=5,playerHit=0;
 const player={x:W/2,y:H/2,r:15,speed:235,facing:{x:0,y:-1}};
 const walls={left:28,right:W-28,top:28,bottom:H-28};
 const shotSpeed=440;let lastShot=0;const shotDelay=180;
@@ -50,7 +58,28 @@ const sx=(keys.has("j")?-1:0)+(keys.has("l")?1:0);
 const sy=(keys.has("i")?-1:0)+(keys.has("k")?1:0);
 if(sx||sy)shoot(sx,sy,now);
 if(mouse.down)shoot(mouse.x-player.x,mouse.y-player.y,now);
-for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(b.life<=0||b.x<0||b.x>W||b.y<0||b.y>H)bullets.splice(i,1)}
+for(let i=bullets.length-1;i>=0;i--){
+ const b=bullets[i];b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
+ let hitEnemy=false;
+ for(let j=enemies.length-1;j>=0;j--){
+  const en=enemies[j];
+  if(Math.hypot(b.x-en.x,b.y-en.y)<en.r+6){
+   en.hp--;en.hit=now;bullets.splice(i,1);hitEnemy=true;
+   if(en.hp<=0)enemies.splice(j,1);
+   break;
+  }
+ }
+ if(!hitEnemy&&(b.life<=0||b.x<0||b.x>W||b.y<0||b.y>H))bullets.splice(i,1);
+}
+for(const en of enemies){
+ const dx=player.x-en.x,dy=player.y-en.y,len=Math.hypot(dx,dy)||1;
+ en.x+=dx/len*en.speed*dt;en.y+=dy/len*en.speed*dt;
+ en.x=Math.max(walls.left+en.r,Math.min(walls.right-en.r,en.x));
+ en.y=Math.max(walls.top+en.r,Math.min(walls.bottom-en.r,en.y));
+ if(Math.hypot(player.x-en.x,player.y-en.y)<player.r+en.r-3&&now-playerHit>850){
+  playerHp=Math.max(0,playerHp-1);playerHit=now;
+ }
+}
 }
 function drawRoom(){
 ctx.fillStyle="#393440";ctx.fillRect(0,0,W,H);
@@ -69,10 +98,18 @@ ctx.strokeStyle="#9c766d";ctx.lineWidth=2;ctx.beginPath();ctx.arc(player.x,playe
 function draw(){
 drawRoom();
 for(const b of bullets){ctx.fillStyle="#79d9ee";ctx.beginPath();ctx.arc(b.x,b.y,6,0,Math.PI*2);ctx.fill();ctx.fillStyle="#d7f8ff";ctx.beginPath();ctx.arc(b.x-1,b.y-1,2.5,0,Math.PI*2);ctx.fill()}
-drawPlayer();ctx.fillStyle="#eee5f4";ctx.font="14px system-ui";ctx.fillText("Sala 1",42,52);ctx.fillStyle="#c9c0d0";ctx.font="12px system-ui";ctx.fillText("Sem inimigos • Protótipo",42,70);
+drawEnemies(performance.now());drawPlayer();
+ctx.fillStyle="#eee5f4";ctx.font="14px system-ui";ctx.fillText("Sala 1",42,52);
+ctx.fillStyle="#f0b8bd";ctx.font="13px system-ui";ctx.fillText("Vida: "+"♥ ".repeat(playerHp),42,72);
+ctx.fillStyle="#c9c0d0";ctx.font="12px system-ui";ctx.fillText("Monstros restantes: "+enemies.length,42,91);
+if(playerHp<=0){
+ ctx.fillStyle="#17151ddd";ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 38px system-ui";ctx.fillText("FIM DE JOGO",W/2,H/2-10);
+ ctx.font="18px system-ui";ctx.fillText("Atualize a página para tentar novamente",W/2,H/2+28);ctx.textAlign="left";
+}
 }
 let previous=performance.now();
-function loop(now){const dt=Math.min((now-previous)/1000,.033);previous=now;update(dt,now);draw();requestAnimationFrame(loop)}
+function loop(now){const dt=Math.min((now-previous)/1000,.033);previous=now;if(playerHp>0)update(dt,now);draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 })();
 </script>
