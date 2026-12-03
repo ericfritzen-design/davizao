@@ -1,1 +1,80 @@
-adsakdad
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Isaac-like — Protótipo</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#17151d;color:#eee;font-family:system-ui,sans-serif}
+.wrap{width:min(94vw,800px);text-align:center}
+h1{margin:0 0 8px;font-size:22px}
+p{margin:6px 0 14px;color:#c9c4d2;font-size:14px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:4/3;background:#292530;border:4px solid #665d70;image-rendering:pixelated;box-shadow:0 12px 40px #0008}
+.help{margin-top:12px;line-height:1.7}
+kbd{background:#383241;border:1px solid #776d83;border-radius:4px;padding:2px 6px}
+</style>
+</head>
+<body>
+<main class="wrap">
+<h1>Protótipo — Sala de teste</h1>
+<p>Movimentação e tiros, sem inimigos.</p>
+<canvas id="game" width="800" height="600" aria-label="Jogo"></canvas>
+<p class="help">Mover: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou setas | Atirar: <kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd><br>Também é possível mirar e atirar com o mouse.</p>
+</main>
+<script>
+(()=>{
+const canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),W=canvas.width,H=canvas.height;
+const keys=new Set(),bullets=[];
+const player={x:W/2,y:H/2,r:15,speed:235,facing:{x:0,y:-1}};
+const walls={left:28,right:W-28,top:28,bottom:H-28};
+const shotSpeed=440;let lastShot=0;const shotDelay=180;
+let mouse={x:W/2,y:H/2,down:false};
+function keyName(e){return e.key.toLowerCase()}
+window.addEventListener("keydown",e=>{const k=keyName(e);if(["arrowup","arrowdown","arrowleft","arrowright"," ","w","a","s","d","i","j","k","l"].includes(k))e.preventDefault();keys.add(k)});
+window.addEventListener("keyup",e=>keys.delete(keyName(e)));
+function pointerPos(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
+canvas.addEventListener("pointermove",e=>{mouse={...mouse,...pointerPos(e)}});
+canvas.addEventListener("pointerdown",e=>{mouse={...mouse,...pointerPos(e),down:true};canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener("pointerup",()=>mouse.down=false);
+canvas.addEventListener("pointercancel",()=>mouse.down=false);
+function shoot(dx,dy,now){if(now-lastShot<shotDelay)return;const len=Math.hypot(dx,dy);if(!len)return;dx/=len;dy/=len;player.facing={x:dx,y:dy};bullets.push({x:player.x+dx*21,y:player.y+dy*21,vx:dx*shotSpeed,vy:dy*shotSpeed,life:1.25});lastShot=now}
+function update(dt,now){
+let mx=0,my=0;
+if(keys.has("a")||keys.has("arrowleft"))mx--;if(keys.has("d")||keys.has("arrowright"))mx++;
+if(keys.has("w")||keys.has("arrowup"))my--;if(keys.has("s")||keys.has("arrowdown"))my++;
+const ml=Math.hypot(mx,my);if(ml){mx/=ml;my/=ml;player.x+=mx*player.speed*dt;player.y+=my*player.speed*dt}
+player.x=Math.max(walls.left+player.r,Math.min(walls.right-player.r,player.x));
+player.y=Math.max(walls.top+player.r,Math.min(walls.bottom-player.r,player.y));
+const sx=(keys.has("j")?-1:0)+(keys.has("l")?1:0);
+const sy=(keys.has("i")?-1:0)+(keys.has("k")?1:0);
+if(sx||sy)shoot(sx,sy,now);
+if(mouse.down)shoot(mouse.x-player.x,mouse.y-player.y,now);
+for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(b.life<=0||b.x<0||b.x>W||b.y<0||b.y>H)bullets.splice(i,1)}
+}
+function drawRoom(){
+ctx.fillStyle="#393440";ctx.fillRect(0,0,W,H);
+ctx.fillStyle="#514957";ctx.fillRect(walls.left,walls.top,walls.right-walls.left,walls.bottom-walls.top);
+ctx.strokeStyle="#5d5363";ctx.lineWidth=1;
+for(let x=walls.left;x<walls.right;x+=40)for(let y=walls.top;y<walls.bottom;y+=40)ctx.strokeRect(x,y,40,40);
+ctx.fillStyle="#211e27";ctx.fillRect(0,0,W,28);ctx.fillRect(0,H-28,W,28);ctx.fillRect(0,0,28,H);ctx.fillRect(W-28,0,28,H);
+ctx.fillStyle="#8b7a65";ctx.fillRect(W/2-38,0,76,28);ctx.fillRect(W/2-38,H-28,76,28);ctx.fillRect(0,H/2-38,28,76);ctx.fillRect(W-28,H/2-38,28,76);
+}
+function drawPlayer(){
+ctx.fillStyle="#17131c88";ctx.beginPath();ctx.ellipse(player.x,player.y+12,14,7,0,0,Math.PI*2);ctx.fill();
+ctx.fillStyle="#d9c7b5";ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();
+ctx.fillStyle="#342c39";ctx.beginPath();ctx.arc(player.x-5,player.y-2,2.2,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(player.x+5,player.y-2,2.2,0,Math.PI*2);ctx.fill();
+ctx.strokeStyle="#9c766d";ctx.lineWidth=2;ctx.beginPath();ctx.arc(player.x,player.y+4,4,.15,Math.PI-.15);ctx.stroke();
+}
+function draw(){
+drawRoom();
+for(const b of bullets){ctx.fillStyle="#79d9ee";ctx.beginPath();ctx.arc(b.x,b.y,6,0,Math.PI*2);ctx.fill();ctx.fillStyle="#d7f8ff";ctx.beginPath();ctx.arc(b.x-1,b.y-1,2.5,0,Math.PI*2);ctx.fill()}
+drawPlayer();ctx.fillStyle="#eee5f4";ctx.font="14px system-ui";ctx.fillText("Sala 1",42,52);ctx.fillStyle="#c9c0d0";ctx.font="12px system-ui";ctx.fillText("Sem inimigos • Protótipo",42,70);
+}
+let previous=performance.now();
+function loop(now){const dt=Math.min((now-previous)/1000,.033);previous=now;update(dt,now);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
