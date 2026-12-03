@@ -47,8 +47,10 @@ const player={x:W/2,y:H/2,r:10,speed:235,facing:{x:0,y:-1},animTime:0};
 const walls={left:28,right:W-28,top:28,bottom:H-28};
 const shotSpeed=440;let lastShot=0;const shotDelay=180;const magazineSize=6;let ammo=magazineSize;let reloadUntil=0;let lastMelee=0;let meleeUntil=0;let meleeDirection={x:1,y:0};const meleeCooldown=480;
 let mouse={x:W/2,y:H/2,down:false};
-const playerAtlas=new Image();let playerAtlasReady=false;
+const playerAtlas=new Image();let playerAtlasReady=false,playerAtlasCleaned=false;
 playerAtlas.onload=()=>{
+ if(playerAtlasCleaned){playerAtlasReady=true;return;}
+ playerAtlasCleaned=true;
  try{
   const off=document.createElement("canvas");off.width=playerAtlas.naturalWidth;off.height=playerAtlas.naturalHeight;
   const oc=off.getContext("2d",{willReadFrequently:true});oc.drawImage(playerAtlas,0,0);
