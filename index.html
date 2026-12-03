@@ -77,8 +77,8 @@ const ml=Math.hypot(mx,my);if(ml){mx/=ml;my/=ml;
  if(!rooms[roomIndex].obstacles.some(o=>circleRectHit(nx,player.y,player.r,o)))player.x=nx;
  if(!rooms[roomIndex].obstacles.some(o=>circleRectHit(player.x,ny,player.r,o)))player.y=ny;
 }
-if(player.x>walls.right+player.r&&roomIndex<rooms.length-1)changeRoom(1);
-if(player.x<walls.left-player.r&&roomIndex>0)changeRoom(-1);
+if(player.y>H/2-38&&player.y<H/2+38&&player.x>=walls.right-player.r+1&&roomIndex<rooms.length-1)changeRoom(1);
+if(player.y>H/2-38&&player.y<H/2+38&&player.x<=walls.left+player.r-1&&roomIndex>0)changeRoom(-1);
 player.x=Math.max(walls.left+player.r,Math.min(walls.right-player.r,player.x));
 player.y=Math.max(walls.top+player.r,Math.min(walls.bottom-player.r,player.y));
 const sx=(keys.has("j")?-1:0)+(keys.has("l")?1:0);
@@ -202,7 +202,7 @@ function drawAmmoHUD(now){
   ctx.fillStyle="#171323";ctx.fillRect(14*s,by+4*s,21*s,1*s);
  }
  ctx.fillStyle="#eee5f4";ctx.font="bold 18px system-ui";ctx.textAlign="right";
- ctx.fillText(ammo+"/"+magazineSize,x*-1+W-18,y+5);
+ ctx.fillText(String(ammo),x*-1+W-18,y+5);
  if(ammo===0){ctx.font="12px system-ui";ctx.fillStyle="#ff9b9b";ctx.fillText("SEM MUNIÇÃO",x*-1+W-18,y+25)}
  ctx.restore();
 }
@@ -218,7 +218,7 @@ function drawBullet(b){
 function draw(){
 drawRoom();
 for(const b of bullets)drawBullet(b);
-drawEnemies(performance.now());drawChest();drawGun();drawPlayer();
+drawEnemies(performance.now());drawChest();drawPlayer();drawGun();
 drawAmmoHUD(performance.now());
 ctx.fillStyle="#eee5f4";ctx.font="14px system-ui";ctx.fillText(rooms[roomIndex].name,42,52);
 ctx.fillStyle="#f0b8bd";ctx.font="13px system-ui";ctx.fillText("Vida: "+"♥ ".repeat(playerHp),42,72);
