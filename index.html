@@ -20,19 +20,24 @@ kbd{background:#383241;border:1px solid #776d83;border-radius:4px;padding:2px 6p
 <h1>Protótipo — Sala de teste</h1>
 <p>Desvie dos monstros e acerte-os com seus disparos!</p>
 <canvas id="game" width="800" height="600" aria-label="Jogo"></canvas>
-<p class="help">Mover: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou setas | Atirar: <kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd><br>Também é possível mirar e atirar com o mouse.</p>
+<p class="help">Mover: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ou setas | Atirar: <kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd><br>Mouse para mirar/atirar | Chegue perto da caixa e aperte <kbd>E</kbd> | Use as portas laterais para trocar de sala.</p>
 </main>
 <script>
 (()=>{
 const canvas=document.getElementById("game"),ctx=canvas.getContext("2d"),W=canvas.width,H=canvas.height;
 const keys=new Set(),bullets=[];
-const enemies=[
-{x:150,y:150,r:17,hp:3,speed:72,hit:0},
-{x:650,y:145,r:17,hp:3,speed:66,hit:0},
-{x:160,y:450,r:17,hp:3,speed:78,hit:0},
-{x:640,y:445,r:17,hp:3,speed:70,hit:0},
-{x:400,y:110,r:17,hp:3,speed:62,hit:0}
+function makeEnemies(seed){return [
+{x:150+(seed%2)*90,y:145,r:17,hp:3,speed:68,hit:0},
+{x:625-(seed%2)*75,y:420,r:17,hp:3,speed:72,hit:0},
+{x:390,y:125+(seed%3)*65,r:17,hp:3,speed:65,hit:0}
+]}
+const rooms=[
+{name:"Sala 1",obstacles:[{x:170,y:170,w:125,h:62,type:"bush"},{x:505,y:350,w:110,h:75,type:"water"}],chest:{x:690,y:115,opened:false},enemies:makeEnemies(0)},
+{name:"Sala 2",obstacles:[{x:125,y:340,w:170,h:80,type:"water"},{x:430,y:150,w:120,h:75,type:"bush"},{x:570,y:390,w:100,h:65,type:"bush"}],chest:{x:385,y:470,opened:false},enemies:makeEnemies(1)},
+{name:"Sala 3",obstacles:[{x:230,y:115,w:115,h:95,type:"water"},{x:480,y:290,w:145,h:75,type:"bush"},{x:120,y:420,w:90,h:55,type:"bush"}],chest:{x:680,y:270,opened:false},enemies:makeEnemies(2)},
+{name:"Sala 4",obstacles:[{x:120,y:185,w:150,h:70,type:"bush"},{x:360,y:360,w:150,h:85,type:"water"},{x:590,y:130,w:95,h:70,type:"bush"}],chest:{x:400,y:115,opened:false},enemies:makeEnemies(3)}
 ];
+let roomIndex=0;let enemies=rooms[0].enemies;let notice="",noticeUntil=0;
 let playerHp=5,playerHit=0;
 const player={x:W/2,y:H/2,r:15,speed:235,facing:{x:0,y:-1}};
 const walls={left:28,right:W-28,top:28,bottom:H-28};
@@ -48,11 +53,32 @@ canvas.addEventListener("pointerdown",e=>{mouse={...mouse,...pointerPos(e),down:
 canvas.addEventListener("pointerup",()=>mouse.down=false);
 canvas.addEventListener("pointercancel",()=>mouse.down=false);
 function shoot(dx,dy,now){if(ammo<=0||now-lastShot<shotDelay)return;const len=Math.hypot(dx,dy);if(!len)return;dx/=len;dy/=len;player.facing={x:dx,y:dy};bullets.push({x:player.x+dx*21,y:player.y+dy*21,vx:dx*shotSpeed,vy:dy*shotSpeed,life:1.25});ammo--;lastShot=now;}
+function circleRectHit(cx,cy,r,o){const nx=Math.max(o.x,Math.min(cx,o.x+o.w)),ny=Math.max(o.y,Math.min(cy,o.y+o.h));return Math.hypot(cx-nx,cy-ny)<r}
+function inBush(x,y){return rooms[roomIndex].obstacles.some(o=>o.type==="bush"&&x>o.x&&x<o.x+o.w&&y>o.y&&y<o.y+o.h)}
+function changeRoom(dir){
+ const next=roomIndex+dir;if(next<0||next>=rooms.length)return;
+ roomIndex=next;enemies=rooms[roomIndex].enemies;player.x=dir>0?55:W-55;player.y=H/2;bullets.length=0;
+}
+function openChest(now){
+ const chest=rooms[roomIndex].chest;
+ if(chest.opened||Math.hypot(player.x-chest.x,player.y-chest.y)>58)return;
+ chest.opened=true;
+ if(Math.random()<.68){const found=1+Math.floor(Math.random()*9);ammo+=found;notice="+"+found+" munição!";}
+ else{const heal=1+Math.floor(Math.random()*2);const before=playerHp;playerHp=Math.min(5,playerHp+heal);notice=playerHp>before?"+"+(playerHp-before)+" coração(ões)!":"Vida já está cheia!";}
+ noticeUntil=now+2200;
+}
+window.addEventListener("keydown",e=>{if(e.key.toLowerCase()==="e")openChest(performance.now())});
 function update(dt,now){
 let mx=0,my=0;
 if(keys.has("a")||keys.has("arrowleft"))mx--;if(keys.has("d")||keys.has("arrowright"))mx++;
 if(keys.has("w")||keys.has("arrowup"))my--;if(keys.has("s")||keys.has("arrowdown"))my++;
-const ml=Math.hypot(mx,my);if(ml){mx/=ml;my/=ml;player.x+=mx*player.speed*dt;player.y+=my*player.speed*dt}
+const ml=Math.hypot(mx,my);if(ml){mx/=ml;my/=ml;
+ const nx=player.x+mx*player.speed*dt,ny=player.y+my*player.speed*dt;
+ if(!rooms[roomIndex].obstacles.some(o=>circleRectHit(nx,player.y,player.r,o)))player.x=nx;
+ if(!rooms[roomIndex].obstacles.some(o=>circleRectHit(player.x,ny,player.r,o)))player.y=ny;
+}
+if(player.x>walls.right+player.r&&roomIndex<rooms.length-1)changeRoom(1);
+if(player.x<walls.left-player.r&&roomIndex>0)changeRoom(-1);
 player.x=Math.max(walls.left+player.r,Math.min(walls.right-player.r,player.x));
 player.y=Math.max(walls.top+player.r,Math.min(walls.bottom-player.r,player.y));
 const sx=(keys.has("j")?-1:0)+(keys.has("l")?1:0);
@@ -70,14 +96,17 @@ for(let i=bullets.length-1;i>=0;i--){
    break;
   }
  }
- if(!hitEnemy&&(b.life<=0||b.x<0||b.x>W||b.y<0||b.y>H))bullets.splice(i,1);
+ if(!hitEnemy&&(b.life<=0||b.x<0||b.x>W||b.y<0||b.y>H||rooms[roomIndex].obstacles.some(o=>circleRectHit(b.x,b.y,4,o))))bullets.splice(i,1);
 }
 for(const en of enemies){
+ if(inBush(player.x,player.y))continue;
  const dx=player.x-en.x,dy=player.y-en.y,len=Math.hypot(dx,dy)||1;
- en.x+=dx/len*en.speed*dt;en.y+=dy/len*en.speed*dt;
+ const ex=en.x+dx/len*en.speed*dt,ey=en.y+dy/len*en.speed*dt;
+ if(!rooms[roomIndex].obstacles.some(o=>circleRectHit(ex,en.y,en.r,o)))en.x=ex;
+ if(!rooms[roomIndex].obstacles.some(o=>circleRectHit(en.x,ey,en.r,o)))en.y=ey;
  en.x=Math.max(walls.left+en.r,Math.min(walls.right-en.r,en.x));
  en.y=Math.max(walls.top+en.r,Math.min(walls.bottom-en.r,en.y));
- if(Math.hypot(player.x-en.x,player.y-en.y)<player.r+en.r-3&&now-playerHit>850){
+ if(!inBush(player.x,player.y)&&Math.hypot(player.x-en.x,player.y-en.y)<player.r+en.r-3&&now-playerHit>850){
   playerHp=Math.max(0,playerHp-1);playerHit=now;
  }
 }
@@ -88,7 +117,34 @@ ctx.fillStyle="#514957";ctx.fillRect(walls.left,walls.top,walls.right-walls.left
 ctx.strokeStyle="#5d5363";ctx.lineWidth=1;
 for(let x=walls.left;x<walls.right;x+=40)for(let y=walls.top;y<walls.bottom;y+=40)ctx.strokeRect(x,y,40,40);
 ctx.fillStyle="#211e27";ctx.fillRect(0,0,W,28);ctx.fillRect(0,H-28,W,28);ctx.fillRect(0,0,28,H);ctx.fillRect(W-28,0,28,H);
-ctx.fillStyle="#8b7a65";ctx.fillRect(W/2-38,0,76,28);ctx.fillRect(W/2-38,H-28,76,28);ctx.fillRect(0,H/2-38,28,76);ctx.fillRect(W-28,H/2-38,28,76);
+ctx.fillStyle="#8b7a65";
+if(roomIndex>0)ctx.fillRect(0,H/2-38,28,76);
+if(roomIndex<rooms.length-1)ctx.fillRect(W-28,H/2-38,28,76);
+ctx.fillStyle="#c8b18a";ctx.font="12px system-ui";ctx.textAlign="center";
+if(roomIndex>0)ctx.fillText("SAÍDA",14,H/2-48);
+if(roomIndex<rooms.length-1)ctx.fillText("SAÍDA",W-14,H/2-48);
+ctx.textAlign="left";
+for(const o of rooms[roomIndex].obstacles){
+ if(o.type==="water"){
+  ctx.fillStyle="#285c78";ctx.fillRect(o.x,o.y,o.w,o.h);
+  ctx.fillStyle="#4d9ab0";for(let xx=o.x+12;xx<o.x+o.w-8;xx+=34){ctx.fillRect(xx,o.y+14,18,3);ctx.fillRect(xx+8,o.y+38,16,3);}
+  ctx.strokeStyle="#8ac4d0";ctx.strokeRect(o.x,o.y,o.w,o.h);
+ }else{
+  ctx.fillStyle="#263c2d";ctx.fillRect(o.x,o.y+8,o.w,o.h-8);
+  ctx.fillStyle="#456d3d";
+  for(let xx=o.x+12;xx<o.x+o.w-8;xx+=24)for(let yy=o.y+10;yy<o.y+o.h-5;yy+=22){ctx.beginPath();ctx.arc(xx,yy,12,0,Math.PI*2);ctx.fill();}
+  ctx.strokeStyle="#1c2b24";ctx.strokeRect(o.x,o.y,o.w,o.h);
+ }
+}
+drawChest();
+}
+function drawChest(){
+ const ch=rooms[roomIndex].chest,x=ch.x,y=ch.y;
+ ctx.fillStyle="#211923";ctx.fillRect(x-20,y-10,40,28);
+ ctx.fillStyle=ch.opened?"#765b3b":"#a66a35";ctx.fillRect(x-18,y-8,36,24);
+ ctx.fillStyle="#e3b65b";ctx.fillRect(x-3,y-7,6,22);ctx.fillRect(x-20,y+1,40,4);
+ ctx.fillStyle="#302536";ctx.fillRect(x-20,y-12,40,7);
+ if(!ch.opened){ctx.fillStyle="#f3d58b";ctx.fillRect(x-3,y-2,6,7);}
 }
 function drawGun(){
  const dx=mouse.x-player.x,dy=mouse.y-player.y;
@@ -162,11 +218,13 @@ function drawBullet(b){
 function draw(){
 drawRoom();
 for(const b of bullets)drawBullet(b);
-drawEnemies(performance.now());drawGun();drawPlayer();
+drawEnemies(performance.now());drawChest();drawGun();drawPlayer();
 drawAmmoHUD(performance.now());
-ctx.fillStyle="#eee5f4";ctx.font="14px system-ui";ctx.fillText("Sala 1",42,52);
+ctx.fillStyle="#eee5f4";ctx.font="14px system-ui";ctx.fillText(rooms[roomIndex].name,42,52);
 ctx.fillStyle="#f0b8bd";ctx.font="13px system-ui";ctx.fillText("Vida: "+"♥ ".repeat(playerHp),42,72);
-ctx.fillStyle="#c9c0d0";ctx.font="12px system-ui";ctx.fillText("Monstros restantes: "+enemies.length,42,91);
+ctx.fillStyle="#c9c0d0";ctx.font="12px system-ui";ctx.fillText("Monstros restantes: "+enemies.length+" | Caixa: "+(rooms[roomIndex].chest.opened?"aberta":"E para abrir"),42,91);
+if(inBush(player.x,player.y)){ctx.fillStyle="#b8e0a0";ctx.fillText("ESCONDIDO",42,111);}
+if(performance.now()<noticeUntil){ctx.fillStyle="#ffe39b";ctx.font="bold 18px system-ui";ctx.fillText(notice,W/2-55,35);}
 if(playerHp<=0){
  ctx.fillStyle="#17151ddd";ctx.fillRect(0,0,W,H);
  ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="bold 38px system-ui";ctx.fillText("FIM DE JOGO",W/2,H/2-10);
